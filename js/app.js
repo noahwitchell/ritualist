@@ -26,6 +26,7 @@ const ICONS = {
   progress: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19V13M10 19V8M15 19v-4M20 19V5"/></svg>',
   gearTab: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   gear: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  grip: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
   dots: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
 };
 
@@ -460,7 +461,7 @@ function renderLists() {
   const active = l.items.filter(i => !i.done), done = l.items.filter(i => i.done).sort((a, b) => a.doneAt - b.doneAt);
   const keepFocus = document.activeElement?.closest?.('[data-view="lists"] .add input');
   const row = it => `<li class="row${it.done ? ' is-done' : ''}" data-id="${it.id}"><button class="check" data-act="tick-item" aria-label="Done"></button>
-    <button class="label" data-act="edit-item"><span><span class="t">${esc(it.title)}</span>${it.note ? `<span class="note-line">${esc(it.note)}</span>` : ''}</span></button></li>`;
+    <button class="label" data-act="edit-item"><span><span class="t">${esc(it.title)}</span>${it.note ? `<span class="note-line">${esc(it.note)}</span>` : ''}</span></button>${it.done ? '' : `<span class="grip" aria-label="Drag to reorder">${ICONS.grip}</span>`}</li>`;
   v.innerHTML = `<header class="head" style="flex-direction:column;align-items:stretch;gap:4px">
       <div style="display:flex;justify-content:space-between;align-items:center"><button class="back" data-act="lists-home">‹ Lists</button><button class="icon-btn" data-act="edit-list" aria-label="List options">${ICONS.dots}</button></div>
       <h1>${l.icon ? listIcon(l) + ' ' : ''}${esc(l.name)}</h1></header>
@@ -471,6 +472,49 @@ function renderLists() {
     </div>`;
   if (keepFocus) v.querySelector('.add input').focus();
 }
+
+// Drag a list item by its grip to reorder. The row follows the finger; the others slide
+// out of the way; on release the new order is saved.
+let drag = null;
+app.addEventListener('pointerdown', e => {
+  const grip = e.target.closest('[data-view="lists"] .grip');
+  if (!grip || drag) return;
+  e.preventDefault();
+  const row = grip.closest('.row'), ul = row.parentElement;
+  const rows = [...ul.querySelectorAll(':scope > .row')];
+  const h = row.getBoundingClientRect().height;
+  drag = { row, rows, h, from: rows.indexOf(row), to: rows.indexOf(row), y0: e.clientY, scroll: row.closest('.scroll'), s0: 0, id: e.pointerId };
+  drag.s0 = drag.scroll.scrollTop;
+  try { grip.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
+  row.classList.add('dragging'); ul.classList.add('sorting');
+});
+app.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { row, rows, h, from, scroll } = drag;
+  const box = scroll.getBoundingClientRect();
+  if (e.clientY < box.top + 50) scroll.scrollTop -= 6; else if (e.clientY > box.bottom - 90) scroll.scrollTop += 6;
+  const dy = e.clientY - drag.y0 + (scroll.scrollTop - drag.s0);
+  const to = Math.max(0, Math.min(rows.length - 1, from + Math.round(dy / h)));
+  drag.to = to;
+  row.style.transform = `translateY(${dy}px)`;
+  rows.forEach((r, i) => {
+    if (r === row) return;
+    const shift = from < to && i > from && i <= to ? -h : from > to && i < from && i >= to ? h : 0;
+    r.style.transform = shift ? `translateY(${shift}px)` : '';
+  });
+});
+const endDrag = e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { rows, from, to, row } = drag;
+  drag = null;
+  const ids = rows.map(r => r.dataset.id);
+  ids.splice(to, 0, ...ids.splice(from, 1));
+  rows.forEach(r => { r.style.transform = ''; });
+  row.classList.remove('dragging'); row.parentElement.classList.remove('sorting');
+  if (from !== to) { C.reorderItems(S, ui.listId, ids); commit(); renderLists(); }
+};
+app.addEventListener('pointerup', endDrag);
+app.addEventListener('pointercancel', endDrag);
 
 // ---------- progress ----------
 

@@ -221,3 +221,14 @@ test('one-off to-dos', () => {
   assert.equal(s.todos.at(-1).title, 'Book a plumber');
   assert.match(C.brief(s, 'morning', at('2026-11-03')).body, /To do: 2\./);
 });
+
+test('list items reorder; done items stay after the open ones', () => {
+  const s = C.emptyState();
+  const l = C.addList(s, 'Hardware store', '', 1);
+  const [a, b, c, d] = ['Hinges', 'Screws', 'Paint', 'Tape'].map((t, i) => C.addItem(s, l.id, t, 10 + i));
+  C.toggleItem(s, l.id, b.id, 20);
+  C.reorderItems(s, l.id, [d.id, a.id, c.id]);
+  assert.deepEqual(l.items.map(i => i.title), ['Tape', 'Hinges', 'Paint', 'Screws']);
+  C.reorderItems(s, l.id, [c.id]); // ids it wasn't told about keep their order after
+  assert.deepEqual(l.items.map(i => i.title), ['Paint', 'Tape', 'Hinges', 'Screws']);
+});

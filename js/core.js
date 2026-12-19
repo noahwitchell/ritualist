@@ -529,6 +529,16 @@
     return addTask(s, it.title, cycle, now);
   }
 
+  // Puts a list's open items in the order given (ids); done items keep their place after them.
+  function reorderItems(s, listId, ids) {
+    const l = findList(s, listId);
+    if (!l || !Array.isArray(ids)) return;
+    const rank = new Map(ids.map((id, i) => [id, i]));
+    const open = l.items.filter(i => !i.done), done = l.items.filter(i => i.done);
+    const at = it => (rank.has(it.id) ? rank.get(it.id) : ids.length + open.indexOf(it));
+    l.items = [...open.sort((a, b) => at(a) - at(b)), ...done];
+  }
+
   function moveItem(s, fromId, itemId, toId) {
     const a = findList(s, fromId), b = findList(s, toId);
     const it = a && a.items.find(i => i.id === itemId);
@@ -684,7 +694,7 @@
     reflectionFor, praiseFor, insights,
     dayStats, dayHistory, perfectRun, cycleProgress, months, everSwept,
     earned, unlock,
-    findList, addList, addItem, toggleItem, clearDone, itemToTask, moveItem,
+    findList, addList, addItem, toggleItem, clearDone, itemToTask, moveItem, reorderItems,
     SIZES, addTodo, findTodo, toggleTodo, setTodoSize, deleteTodo, clearDoneTodos, todoToTask, itemToTodo, todoSummary, minutesText,
     slotFor, brief,
   };
