@@ -80,7 +80,7 @@
       v: 1,
       tasks: [],      // repeating tasks: { id, title, cycle, spans:[{cycle,from,to}], done:{key:ts}, star, retired, snooze, created }
       lists: [],      // free lists, no schedule: { id, name, icon, items }
-      todos: [],      // one-off tasks: { id, title, note, size (minutes, 0 = unset), star, done, doneAt, created }
+      todos: [],      // one-off tasks: { id, title, note, size (minutes, 0 = unset), star, done, doneAt, created, order? (dragged) }
       events: [],     // how the lists changed: { t, type, id, title, from, to, via }
       unlocked: {},   // achievement id -> ymd first earned
       counters: { itemsChecked: 0, todosDone: 0 },
@@ -575,6 +575,24 @@
   }
 
   function setTodoSize(s, id, size) { const t = findTodo(s, id); if (t) t.size = SIZES.some(x => x.min === size) ? size : 0; }
+  // Open to-dos in the order shown: priority first; within that, any order the person dragged
+  // them into, then quickest to longest (no time last), then oldest first.
+  function sortedTodos(s) {
+    const time = t => t.size || 999;
+    const ord = t => (Number.isFinite(t.order) ? t.order : Infinity);
+    return s.todos.filter(t => !t.done).sort((a, b) =>
+      (b.star ? 1 : 0) - (a.star ? 1 : 0) || ord(a) - ord(b) || time(a) - time(b) || a.created - b.created);
+  }
+
+  // Saves a dragged order (ids of open to-dos, top to bottom).
+  function reorderTodos(s, ids) {
+    ids.forEach((id, i) => { const t = findTodo(s, id); if (t && !t.done) t.order = i; });
+  }
+
+  // Back to the automatic order (priority, then time).
+  function clearTodoOrder(s) { for (const t of s.todos) delete t.order; }
+  const todoOrdered = s => s.todos.some(t => !t.done && Number.isFinite(t.order));
+
   function deleteTodo(s, id) { s.todos = s.todos.filter(t => t.id !== id); }
   function clearDoneTodos(s) { s.todos = s.todos.filter(t => !t.done); }
 
@@ -695,7 +713,7 @@
     dayStats, dayHistory, perfectRun, cycleProgress, months, everSwept,
     earned, unlock,
     findList, addList, addItem, toggleItem, clearDone, itemToTask, moveItem, reorderItems,
-    SIZES, addTodo, findTodo, toggleTodo, setTodoSize, deleteTodo, clearDoneTodos, todoToTask, itemToTodo, todoSummary, minutesText,
+    SIZES, addTodo, findTodo, sortedTodos, reorderTodos, clearTodoOrder, todoOrdered, toggleTodo, setTodoSize, deleteTodo, clearDoneTodos, todoToTask, itemToTodo, todoSummary, minutesText,
     slotFor, brief,
   };
 })(typeof self !== 'undefined' ? self : globalThis);

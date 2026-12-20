@@ -205,22 +205,21 @@ const sizeShort = m => (m === 60 ? '1h' : `${m}m`);
 let nextSize = 0; // preset picked in the add row, used for the next to-do typed there
 
 function todoRow(t) {
-  return `<li class="row todo${t.done ? ' is-done' : ''}" data-id="${t.id}" style="${t.size ? `--c:${sizeVar(t.size)}` : ''}">
+  return `<li class="row todo${t.done ? ' is-done' : ''}" data-id="${t.id}" data-group="${t.star ? 1 : 0}" style="${t.size ? `--c:${sizeVar(t.size)}` : ''}">
     <button class="check" data-act="tick-todo" aria-label="${t.done ? 'Mark not done' : 'Mark done'}"></button>
     <button class="label" data-act="edit-todo"><span class="t">${esc(t.title)}</span>${t.star ? '<span class="star">★</span>' : ''}</button>
-    ${t.size ? `<span class="size" style="--z:${sizeVar(t.size)}">${sizeShort(t.size)}</span>` : ''}</li>`;
+    ${t.size ? `<span class="size" style="--z:${sizeVar(t.size)}">${sizeShort(t.size)}</span>` : ''}${t.done ? '' : `<span class="grip" aria-label="Drag to reorder">${ICONS.grip}</span>`}</li>`;
 }
 
 function renderTodo() {
   const page = app.querySelector('.page[data-cy="todo"]');
   const keepFocus = document.activeElement?.closest?.('.page[data-cy="todo"] .add input');
   const draft = keepFocus ? document.activeElement.value : '';
-  const rank = t => (t.size || 999);
-  const active = S.todos.filter(t => !t.done).sort((a, b) => b.star - a.star || rank(a) - rank(b) || a.created - b.created);
+  const active = C.sortedTodos(S);
   const done = S.todos.filter(t => t.done).sort((a, b) => a.doneAt - b.doneAt);
   const sum = C.todoSummary(S);
   let html = `<div class="period"><b>Anytime</b> no schedule${sum.open ? `<span class="count">${sum.open} open${sum.minutes ? ` · about ${C.minutesText(sum.minutes)}` : ''}</span>` : ''}</div>`;
-  html += `<div class="sizes-key">${C.SIZES.map(z => `<span style="--z:${sizeVar(z.min)}"><i></i>${z.label}</span>`).join('')}</div>`;
+  html += `<div class="sizes-key">${C.SIZES.map(z => `<span style="--z:${sizeVar(z.min)}"><i></i>${z.label}</span>`).join('')}<button data-act="todo-autosort"${C.todoOrdered(S) ? '' : ' disabled'}>Sort by time</button></div>`;
   if (!S.todos.length) html += `<div class="empty"><b>Things to get done, once.</b>No schedule, no repeats. Pick a colour for how long each one takes.</div><div style="height:14px"></div>`;
   html += `<ul class="items card">${active.map(todoRow).join('')}
     <li><form class="add todo-add${active.length ? '' : ' first'}" data-todo="1" style="${nextSize ? `--c:${sizeVar(nextSize)}` : ''}"><span class="plus">+</span><input name="t" placeholder="Add a to-do" autocomplete="off" enterkeyhint="done">
@@ -477,13 +476,16 @@ function renderLists() {
 // out of the way; on release the new order is saved.
 let drag = null;
 app.addEventListener('pointerdown', e => {
-  const grip = e.target.closest('[data-view="lists"] .grip');
+  const grip = e.target.closest('[data-view="lists"] .grip, .page[data-cy="todo"] .grip');
   if (!grip || drag) return;
   e.preventDefault();
   const row = grip.closest('.row'), ul = row.parentElement;
   const rows = [...ul.querySelectorAll(':scope > .row')];
   const h = row.getBoundingClientRect().height;
-  drag = { row, rows, h, from: rows.indexOf(row), to: rows.indexOf(row), y0: e.clientY, scroll: row.closest('.scroll'), s0: 0, id: e.pointerId };
+  // To-dos stay within their group (priority ones above the rest).
+  const same = rows.map((r, i) => (r.dataset.group === row.dataset.group ? i : -1)).filter(i => i >= 0);
+  const todo = !!row.closest('.page[data-cy="todo"]');
+  drag = { row, rows, h, todo, lo: same[0], hi: same[same.length - 1], from: rows.indexOf(row), to: rows.indexOf(row), y0: e.clientY, scroll: row.closest('.scroll, .page'), s0: 0, id: e.pointerId };
   drag.s0 = drag.scroll.scrollTop;
   try { grip.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
   row.classList.add('dragging'); ul.classList.add('sorting');
@@ -494,7 +496,7 @@ app.addEventListener('pointermove', e => {
   const box = scroll.getBoundingClientRect();
   if (e.clientY < box.top + 50) scroll.scrollTop -= 6; else if (e.clientY > box.bottom - 90) scroll.scrollTop += 6;
   const dy = e.clientY - drag.y0 + (scroll.scrollTop - drag.s0);
-  const to = Math.max(0, Math.min(rows.length - 1, from + Math.round(dy / h)));
+  const to = Math.max(drag.lo, Math.min(drag.hi, from + Math.round(dy / h)));
   drag.to = to;
   row.style.transform = `translateY(${dy}px)`;
   rows.forEach((r, i) => {
@@ -505,13 +507,15 @@ app.addEventListener('pointermove', e => {
 });
 const endDrag = e => {
   if (!drag || e.pointerId !== drag.id) return;
-  const { rows, from, to, row } = drag;
+  const { rows, from, to, row, todo } = drag;
   drag = null;
   const ids = rows.map(r => r.dataset.id);
   ids.splice(to, 0, ...ids.splice(from, 1));
   rows.forEach(r => { r.style.transform = ''; });
   row.classList.remove('dragging'); row.parentElement.classList.remove('sorting');
-  if (from !== to) { C.reorderItems(S, ui.listId, ids); commit(); renderLists(); }
+  if (from === to) return;
+  if (todo) { C.reorderTodos(S, ids); commit(); renderTodo(); }
+  else { C.reorderItems(S, ui.listId, ids); commit(); renderLists(); }
 };
 app.addEventListener('pointerup', endDrag);
 app.addEventListener('pointercancel', endDrag);
@@ -722,6 +726,7 @@ app.addEventListener('click', async e => {
     case 'edit-task': taskSheet(row.dataset.id); break;
     case 'edit-item': itemSheet(row.dataset.id); break;
     case 'tick-todo': tick(row, 'todo'); break;
+    case 'todo-autosort': C.clearTodoOrder(S); commit(); renderTodo(); break;
     case 'edit-todo': todoSheet(row.dataset.id); break;
     case 'clear-todos': C.clearDoneTodos(S); commit(); renderTodo(); break;
     case 'next-size': {

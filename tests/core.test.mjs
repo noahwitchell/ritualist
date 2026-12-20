@@ -232,3 +232,22 @@ test('list items reorder; done items stay after the open ones', () => {
   C.reorderItems(s, l.id, [c.id]); // ids it wasn't told about keep their order after
   assert.deepEqual(l.items.map(i => i.title), ['Paint', 'Tape', 'Hinges', 'Screws']);
 });
+
+test('to-dos: dragged order wins within priority, new ones follow by time, Sort by time resets', () => {
+  const s = C.emptyState();
+  const a = C.addTodo(s, 'Return the drill', 60, 1);
+  const b = C.addTodo(s, 'Reply to the landlord', 5, 2);
+  const c = C.addTodo(s, 'Book a haircut', 15, 3);
+  const titles = () => C.sortedTodos(s).map(t => t.title);
+  assert.deepEqual(titles(), ['Reply to the landlord', 'Book a haircut', 'Return the drill']);
+  C.reorderTodos(s, [a.id, b.id, c.id]);
+  assert.deepEqual(titles(), ['Return the drill', 'Reply to the landlord', 'Book a haircut']);
+  assert.ok(C.todoOrdered(s));
+  C.addTodo(s, 'Water the plants', 5, 4);
+  assert.equal(titles().at(-1), 'Water the plants');
+  c.star = true;
+  assert.equal(titles()[0], 'Book a haircut');
+  C.clearTodoOrder(s);
+  assert.ok(!C.todoOrdered(s));
+  assert.deepEqual(titles(), ['Book a haircut', 'Reply to the landlord', 'Water the plants', 'Return the drill']);
+});
